@@ -100,9 +100,16 @@ export default function WrongQuestions({ subject }: { subject?: string }) {
 
   async function analyze(id: string) {
     setAnalyzingId(id);
+    setError("");
     try {
-      await api(`/api/wrong-questions/${id}/analyze`, { method: "POST" });
+      const result = await api<{ warning?: string }>(`/api/wrong-questions/${id}/analyze`, { method: "POST" });
+      if (result.warning) {
+        setMessage("");
+        setError(result.warning);
+      }
       await loadWrongQuestions(childId);
+    } catch {
+      setError("AI分析に失敗しました。写真は保存されています。時間をおいて再分析してください。");
     } finally {
       setAnalyzingId("");
     }

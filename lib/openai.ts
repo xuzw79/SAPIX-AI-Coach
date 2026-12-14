@@ -118,7 +118,8 @@ async function generateGeminiJson<T>(input: {
     "Return only valid JSON. Do not wrap it in Markdown.",
     "All user-facing Japanese text should be natural and concise.",
     "Input data:",
-    JSON.stringify(input.payload)
+    // Photos are sent as inline image parts, never as Base64 prompt text.
+    JSON.stringify(input.payload, (key, value) => key === "image_url" ? undefined : value)
   ].join("\n\n");
 
   const imagePart = dataUrlToGeminiPart(input.imageUrl);

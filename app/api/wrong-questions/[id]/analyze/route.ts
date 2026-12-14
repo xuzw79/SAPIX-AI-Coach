@@ -4,13 +4,12 @@ import { analyzeWrongQuestion } from "@/lib/openai";
 import { badRequest, ok, serverError } from "@/lib/http";
 import type { WrongQuestion } from "@/lib/types";
 
-function fallbackAnalysis(wrongQuestion: WrongQuestion) {
+function fallbackAnalysis(wrongQuestion: WrongQuestion, message: string) {
   return {
     unit: wrongQuestion.unit || "未分類",
     difficulty: 3,
     mistake_reason: wrongQuestion.mistake_reason || "要確認",
-    explanation_for_parent:
-      "AI APIの利用枠不足または設定未完了のため、暫定分析を表示しています。問題の単元と誤因を手動で確認してください。",
+    explanation_for_parent: message,
     review_advice: "3日後に同じ問題を解き直し、7日後に類題を1題復習してください。",
     next_review_days: 3
   };
@@ -48,10 +47,13 @@ export async function POST(
         image_url: wrongQuestion.image_url
       });
     } catch (error) {
-      console.error("AI wrong question analysis failed. Returning fallback analysis.", error);
-      analysis = fallbackAnalysis(wrongQuestion);
-      warning =
-        "AI APIの利用枠不足または設定未完了のため、暫定分析を表示しています。";
+      const status = typeof error === "object" && error && "status" in error
+        ? Number(error.status) : undefined;
+      console.error("AI wrong question analysis failed.", { status });
+      warning = status === 429
+        ? "AIの利用上限に達しました。少し時間をおいて再分析してください。現在は暫定分析を表示しています。"
+        : "AI分析を完了できませんでした。時間をおいて再分析してください。現在は暫定分析を表示しています。";
+      analysis = fallbackAnalysis(wrongQuestion, warning);
     }
 
     const updateResult = await query<WrongQuestion>(
